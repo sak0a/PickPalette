@@ -68,7 +68,7 @@ jobs:
           ditto -x -k "$RUNNER_TEMP/input/PickPalette.app.zip" "$dest"
           app="$dest/PickPalette.app"
           codesign --verify --deep --strict --verbose=2 "$app"
-          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/PickPalette"
+          lipo "$app/Contents/MacOS/PickPalette" -verify_arch arm64 x86_64
           codesign -d --entitlements - "$app" > "$RUNNER_TEMP/pickpalette-build/entitlements.plist"
       - name: Sign, notarize, staple and assess the distribution
         env:
