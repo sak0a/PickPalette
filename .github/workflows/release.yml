@@ -1,0 +1,115 @@
+name: Build and release PickPalette
+
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "New numeric version (e.g. 1.0.1); never reuse a tag"
+        type: string
+        required: true
+      publish:
+        description: "Publish the verified DMG on GitHub (off: CI artifact only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # A PR runs only this secret-free job. Releases only run from master.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      VERSION: ${{ inputs.version || '0.0.0' }}
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: bash scripts/release/build-app.sh "$VERSION"
+      - name: Bundle the exact build for the release job
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          cd "$RUNNER_TEMP/pickpalette-build"
+          ditto -c -k --keepParent products/Release/PickPalette.app "$RUNNER_TEMP/PickPalette.app.zip"
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-for-signing
+          path: ${{ runner.temp }}/PickPalette.app.zip
+          retention-days: 1
+          if-no-files-found: error
+
+  sign:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: macos-release
+    env:
+      VERSION: ${{ inputs.version }}
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: app-for-signing
+          path: ${{ runner.temp }}/input
+      - name: Restore and verify the checked build
+        run: |
+          dest="$RUNNER_TEMP/pickpalette-build/products/Release"
+          mkdir -p "$dest"
+          ditto -x -k "$RUNNER_TEMP/input/PickPalette.app.zip" "$dest"
+          app="$dest/PickPalette.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/PickPalette"
+          codesign -d --entitlements - "$app" > "$RUNNER_TEMP/pickpalette-build/entitlements.plist"
+      - name: Sign, notarize, staple and assess the distribution
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: bash scripts/release/sign-dmg.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: notarized-pickpalette
+          path: ${{ runner.temp }}/dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    needs: sign
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: notarized-pickpalette
+          path: dist
+      - name: Create a fresh tag and release; never replace existing downloads
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          name="PickPalette-$VERSION-universal.dmg"
+          sha256sum --check "$name.sha256"
+          # Atomic create fails on an existing tag. Do not patch or force tags.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref="refs/tags/v$VERSION" -f sha="$GITHUB_SHA" --silent
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "PickPalette $VERSION" --generate-notes "$name" "$name.sha256"
+          gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false
