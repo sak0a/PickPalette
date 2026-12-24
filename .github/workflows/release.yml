@@ -69,7 +69,7 @@ jobs:
           app="$dest/PickPalette.app"
           codesign --verify --deep --strict --verbose=2 "$app"
           lipo "$app/Contents/MacOS/PickPalette" -verify_arch arm64 x86_64
-          codesign -d --entitlements - --xml "$app" > "$RUNNER_TEMP/pickpalette-build/entitlements.plist"
+          bash scripts/release/verify-app-entitlements.sh "$app" "$RUNNER_TEMP/pickpalette-build/entitlements.plist"
       - name: Sign, notarize, staple and assess the distribution
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}

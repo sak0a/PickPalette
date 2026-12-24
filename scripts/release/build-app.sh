@@ -22,9 +22,4 @@ lipo "$app/Contents/MacOS/PickPalette" -verify_arch arm64 x86_64
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Contents/Info.plist")" = xyz.sakoa.PickPalette
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$version"
 codesign --verify --deep --strict --verbose=2 "$app"
-codesign -d --entitlements - --xml "$app" > "$out/entitlements.plist"
-test "$(/usr/libexec/PlistBuddy -c 'Print com.apple.security.app-sandbox' "$out/entitlements.plist")" = true
-test "$(/usr/libexec/PlistBuddy -c 'Print com.apple.security.files.user-selected.read-only' "$out/entitlements.plist")" = true
-if [[ "$(/usr/libexec/PlistBuddy -c 'Print com.apple.security.get-task-allow' "$out/entitlements.plist" 2>/dev/null || true)" = true ]]; then
-  echo "Unexpected debug entitlement" >&2; exit 1
-fi
+bash scripts/release/verify-app-entitlements.sh "$app" "$out/entitlements.plist"
