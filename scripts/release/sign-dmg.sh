@@ -32,6 +32,7 @@ codesign --force --keychain "$keychain" --sign "$identity" --timestamp --options
   --entitlements "$RUNNER_TEMP/pickpalette-build/entitlements.plist" "$app"
 verify_app() {
   codesign --verify --deep --strict --verbose=2 "$1"
+  bash scripts/release/verify-app-entitlements.sh "$1" "$private/verified-entitlements.plist"
   codesign -dv --verbose=4 "$1" 2>&1 | grep -Fx 'TeamIdentifier=HQG68WRHDB' >/dev/null
   codesign -dv --verbose=4 "$1" 2>&1 | grep -F 'Authority=Developer ID Application:' >/dev/null
   codesign -dv --verbose=4 "$1" 2>&1 | grep -F '(runtime)' >/dev/null
