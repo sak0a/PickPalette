@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-macOS%2014%2B-blue?style=flat-square" alt="Platform">
-  <img src="https://img.shields.io/badge/swift-6-orange?style=flat-square" alt="Swift">
+  <img src="https://img.shields.io/badge/platform-macOS%2026.2%2B-blue?style=flat-square" alt="Platform">
+  <img src="https://img.shields.io/badge/swift-orange?style=flat-square" alt="Swift">
   <img src="https://img.shields.io/badge/UI-SwiftUI%20%2B%20AppKit-purple?style=flat-square" alt="UI Framework">
   <img src="https://img.shields.io/badge/dependencies-none-brightgreen?style=flat-square" alt="Dependencies">
 </p>
@@ -41,12 +41,9 @@
 
 ## Installation
 
-1. Clone the repository
-   ```bash
-   git clone https://github.com/sak0a/PickPalette.git
-   ```
-2. Open `PickPalette.xcodeproj` in Xcode 15.2+
-3. Build and run (⌘R)
+For the notarized distribution, open [Releases](https://github.com/sak0a/PickPalette/releases) and choose a release containing a `PickPalette-<version>-universal.dmg` asset. Open it and drag **PickPalette** to **Applications**. Older releases do not use this signed DMG pipeline.
+
+To build from source, clone this repository, open `PickPalette.xcodeproj` in Xcode 26.2 or newer and choose Product → Run. See the [release checklist](docs/RELEASING.md) to create a distribution build.
 
 > On first launch, PickPalette will request Screen Recording permission for the eyedropper to work.
 
@@ -72,8 +69,8 @@ Zero external dependencies — built entirely on Apple frameworks.
 
 ## Requirements
 
-- macOS 14 (Sonoma) or later
-- Xcode 15.2+ to build from source
+- macOS 26.2 or later (current project deployment target)
+- Xcode 26.2+ to build from source
 
 ## License
 
